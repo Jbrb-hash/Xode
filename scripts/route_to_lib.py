@@ -1,35 +1,30 @@
-import json
-from typing import Any
+import json  # JSON-codec laden.
+from typing import Any  # Dynamische typen ondersteunen.
 
-import scripts.import_manager as import_manager
+from scripts import import_manager  # Scriptuitvoer laden.
 
 
 def verwerk(data: dict[str, Any] | str) -> Any:
+    if isinstance(data, str):  # Tekstinvoer herkennen.
+        try:  # JSON proberen te lezen.
+            data = json.loads(data)  # Tekst naar gegevens converteren.
+        except json.JSONDecodeError as fout:  # Ongeldige JSON afhandelen.
+            raise ValueError("Ongeldige JSON-string") from fout  # Geldige invoer eisen.
 
-    if isinstance(data, str):
-        try:
-            data = json.loads(data)
-        except json.JSONDecodeError as fout:
-            raise ValueError("Ongeldige JSON-string") from fout
+    if not isinstance(data, dict):  # Dictionarytype controleren.
+        raise TypeError("data moet een dictionary of JSON-string zijn")  # Typefout melden.
 
-    if not isinstance(data, dict):
-        raise TypeError("data moet een dictionary of JSON-string zijn")
+    lib = data.get("lib")  # Bibliotheeknaam lezen.
+    com = data.get("com")  # Commando lezen.
+    args = data.get("args", {})  # Argumenten lezen.
 
-    lib = data.get("lib")
-    com = data.get("com")
-    args = data.get("args", {})
+    if not isinstance(lib, str):  # Bibliotheektype controleren.
+        raise TypeError("'lib' moet tekst zijn")  # Typefout melden.
 
-    if not isinstance(lib, str):
-        raise TypeError("'lib' moet tekst zijn")
+    if not isinstance(com, str):  # Commandotype controleren.
+        raise TypeError("'com' moet tekst zijn")  # Typefout melden.
 
-    if not isinstance(com, str):
-        raise TypeError("'com' moet tekst zijn")
+    if not isinstance(args, dict):  # Argumenttype controleren.
+        raise TypeError("'args' moet een dictionary zijn")  # Typefout melden.
 
-    if not isinstance(args, dict):
-        raise TypeError("'args' moet een dictionary zijn")
-
-    return import_manager.run(
-        lib=lib,
-        com=com,
-        args=args,
-    )
+    return import_manager.run(lib=lib, com=com, args=args)  # Geïmporteerde functie uitvoeren.
