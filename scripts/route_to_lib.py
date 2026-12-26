@@ -4,7 +4,7 @@ from typing import Any  # Dynamische typen ondersteunen.
 from scripts import import_manager  # Scriptuitvoer laden.
 
 
-def verwerk(data: dict[str, Any] | str) -> Any:
+def verwerk(data: dict[str, Any] | str) -> Any:  # Invoer valideren en doorsturen.
     if isinstance(data, str):  # Tekstinvoer herkennen.
         try:  # JSON proberen te lezen.
             data = json.loads(data)  # Tekst naar gegevens converteren.

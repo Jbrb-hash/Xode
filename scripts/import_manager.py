@@ -13,18 +13,18 @@ IMPORTED_DIR = BASE_DIR / "imported"  # Importmap bepalen.
 _NAME_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")  # Geldige namen definiëren.
 
 
-def validate_name(name: str, kind: str) -> None:
+def validate_name(name: str, kind: str) -> None:  # Modulenaam valideren.
     if not isinstance(name, str):  # Type controleren.
         raise TypeError(f"{kind} moet tekst zijn")  # Typefout melden.
 
     if not _NAME_PATTERN.fullmatch(name):  # Naampatroon controleren.
         raise ValueError(
-            f"Ongeldige {kind}: {name}. "
-            "Gebruik alleen letters, cijfers en underscores."
+            f"Ongeldige {kind}: {name}. "  # Ongeldige naam opnemen.
+            "Gebruik alleen letters, cijfers en underscores."  # Geldige tekens toelichten.
         )  # Ongeldige naam melden.
 
 
-def import_script(source_path: str) -> str:
+def import_script(source_path: str) -> str:  # Script naar de importmap kopiëren.
     source = Path(source_path).expanduser().resolve()  # Bronpad normaliseren.
 
     if not source.exists():  # Bronbestaan controleren.
@@ -59,15 +59,15 @@ def import_script(source_path: str) -> str:
     return str(destination)  # Doelpad teruggeven.
 
 
-def load_script(lib: str) -> ModuleType:
+def load_script(lib: str) -> ModuleType:  # Geïmporteerde module laden.
     validate_name(lib, "lib")  # Bibliotheeknaam valideren.
 
     script_file = IMPORTED_DIR / lib / f"{lib}.py"  # Scriptpad bepalen.
 
     if not script_file.is_file():  # Geïmporteerd script controleren.
         raise ModuleNotFoundError(
-            f"Geen script gevonden voor lib '{lib}'. "
-            f"Verwacht: {script_file}"
+            f"Geen script gevonden voor lib '{lib}'. "  # Ontbrekende bibliotheek melden.
+            f"Verwacht: {script_file}"  # Verwacht pad tonen.
         )  # Ontbrekend script melden.
 
     module_name = f"_imported_{lib}"  # Interne modulenaam bepalen.
@@ -79,7 +79,7 @@ def load_script(lib: str) -> ModuleType:
 
     if spec is None or spec.loader is None:  # Geldige loader controleren.
         raise ImportError(
-            f"Script kon niet geladen worden: {script_file}"
+            f"Script kon niet geladen worden: {script_file}"  # Scriptpad in fout opnemen.
         )  # Loaderfout melden.
 
     module = module_from_spec(spec)  # Moduleobject maken.
@@ -102,8 +102,8 @@ def run(lib: str, com: str, args: dict) -> Any:  # Libraryfunctie aanroepen.
 
     if not callable(function):  # Aanroepbare functie controleren.
         raise AttributeError(
-            f"{lib}.py bevat geen aanroepbare functie "
-            f"'{com}(args)'"
+            f"{lib}.py bevat geen aanroepbare functie "  # Bibliotheek en probleem toelichten.
+            f"'{com}(args)'"  # Verwachte functienaam tonen.
         )  # Ontbrekende functie melden.
 
     return function(args)  # Functie uitvoeren en resultaat teruggeven.

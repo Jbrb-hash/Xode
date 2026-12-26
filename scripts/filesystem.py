@@ -3,17 +3,17 @@ import re  # Commando's en argumenten herkennen.
 import shutil  # Bestanden en mappen kopiëren/verplaatsen.
 
 
-COMMANDO_REGEX = re.compile(
+COMMANDO_REGEX = re.compile(  # Filesystem-commando-patroon definiëren.
     r"^filesystem(?:\.|\s+)([a-zA-Z_][a-zA-Z0-9_]*)",  # Filesystem-actie herkennen.
     re.IGNORECASE,  # Hoofdletters negeren.
-)
-ARGUMENT_REGEX = re.compile(
+)  # Patroon compileren.
+ARGUMENT_REGEX = re.compile(  # Argumentpatroon definiëren.
     r"([a-zA-Z_][a-zA-Z0-9_]*)\[(.*?)\]",  # Naam[waarde] herkennen.
     re.DOTALL,  # Meerdere tekens insluiten.
-)
+)  # Patroon compileren.
 
 
-def verwerk_argumenten(command: str) -> tuple[str, dict[str, str]]:
+def verwerk_argumenten(command: str) -> tuple[str, dict[str, str]]:  # Actie en argumenten parseren.
     command = command.strip()  # Witruimte verwijderen.
     match = COMMANDO_REGEX.match(command)  # Commando analyseren.
 
@@ -32,27 +32,27 @@ def verwerk_argumenten(command: str) -> tuple[str, dict[str, str]]:
     return actie, argumenten  # Geparseerde actie teruggeven.
 
 
-def verplicht(argumenten: dict[str, str], naam: str) -> str:
+def verplicht(argumenten: dict[str, str], naam: str) -> str:  # Verplicht argument ophalen.
     if naam not in argumenten:  # Vereist argument controleren.
         raise ValueError(f"Argument ontbreekt: {naam}[waarde]")  # Ontbrekende invoer melden.
     return argumenten[naam]  # Waarde teruggeven.
 
 
-def maak_oudermap(pad: Path) -> None:
+def maak_oudermap(pad: Path) -> None:  # Ouderpad aanmaken.
     pad.parent.mkdir(parents=True, exist_ok=True)  # Ouderpad aanmaken.
 
 
-def controleer_pad(pad: Path) -> None:
+def controleer_pad(pad: Path) -> None:  # Padbestaan controleren.
     if not pad.exists():  # Bestaan van pad controleren.
         raise FileNotFoundError(f"Pad bestaat niet: {pad}")  # Ontbrekend pad melden.
 
 
-def controleer_bron(bron: Path) -> None:
+def controleer_bron(bron: Path) -> None:  # Bronbestaan controleren.
     if not bron.exists():  # Brondbestand controleren.
         raise FileNotFoundError(f"Bron bestaat niet: {bron}")  # Ontbrekende bron melden.
 
 
-def run(command: str) -> None:
+def run(command: str) -> None:  # Filesystem-commando uitvoeren.
     actie, argumenten = verwerk_argumenten(command)  # Commando parseren.
 
     if actie in {"mkdir", "makedir", "folder"}:  # Mapaanmaak herkennen.

@@ -1,5 +1,6 @@
 def help():  # Helpmenu tonen.
-    print(r"""
+    print(  # Helptekst tonen.
+        r"""
 ==================== Help ====================
                     beta
 
@@ -14,44 +15,45 @@ Algemene commando's:
 Filesystem-commando's:
 
     Mappen:
-        filesystem.mkdir pad
-        filesystem.makedir pad
-        filesystem.folder pad
+        filesystem.mkdir pad[pad]
+        filesystem.makedir pad[pad]
+        filesystem.folder pad[pad]
 
     Bestanden:
-        filesystem.touch pad
-        filesystem.create pad
+        filesystem.touch pad[pad]
+        filesystem.create pad[pad]
 
     Schrijven:
-        filesystem.write pad inhoud
-        filesystem.write_file pad inhoud
+        filesystem.write pad[pad] inhoud[waarde]
+        filesystem.write_file pad[pad] inhoud[waarde]
 
     Lezen:
-        filesystem.read pad
-        filesystem.read_file pad
-        filesystem.cat pad
+        filesystem.read pad[pad]
+        filesystem.read_file pad[pad]
+        filesystem.cat pad[pad]
 
     Bestandslijst:
-        filesystem.ls [pad]
-        filesystem.list [pad]
+        filesystem.ls pad[pad]
+        filesystem.list pad[pad]
 
     Kopiëren:
-        filesystem.copy bron doel
-        filesystem.cp bron doel
+        filesystem.copy bron[pad] doel[pad]
+        filesystem.cp bron[pad] doel[pad]
 
     Verplaatsen:
-        filesystem.move bron doel
-        filesystem.mv bron doel
-        filesystem.rename bron doel
+        filesystem.move bron[pad] doel[pad]
+        filesystem.mv bron[pad] doel[pad]
+        filesystem.rename bron[pad] doel[pad]
 
     Verwijderen:
-        filesystem.delete pad
-        filesystem.remove pad
-        filesystem.rm pad
+        filesystem.delete pad[pad]
+        filesystem.remove pad[pad]
+        filesystem.rm pad[pad]
 
     Controleren:
-        filesystem.exists pad
-        filesystem.check pad
+        filesystem.exists pad[pad]
+        filesystem.check pad[pad]
 
 ================================================
-""")
+"""  # Helptekst afsluiten.
+    )  # Helptekst afdrukken.

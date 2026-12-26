@@ -5,18 +5,18 @@ import scripts.filesystem as filesystem  # Bestandscommando's laden.
 import scripts.help_manager as help_manager  # Helpteksten laden.
 import scripts.import_manager as import_manager  # Scriptimportbeheer laden.
 import scripts.route_to_lib as route_to_lib  # Librarycommando's doorsturen.
+import scripts.script_runner as script_runner  # Scriptbestanden uitvoeren.
 
-
-ARGUMENT_PATTERN = re.compile(
+ARGUMENT_PATTERN = re.compile(  # Argumentpatroon definiëren.
     r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)\[(?P<value>[^]]+)\]"  # Argumentpatroon: naam[waarde].
-)
-IMPORT_PATTERN = re.compile(
+)  # Patroon compileren.
+IMPORT_PATTERN = re.compile(  # Importcommando-patroon definiëren.
     r"import\s+script\[(?P<path>[^]]+)\]",  # Importcommando herkennen.
-    re.IGNORECASE,
-)
+    re.IGNORECASE,  # Hoofdletterongevoelig zoeken.
+)  # Patroon compileren.
 
 
-def parse_command(command: str) -> dict:
+def parse_command(command: str) -> dict:  # Terminalcommando structureren.
     parts = shlex.split(command)  # Commando opdelen in onderdelen.
     if not parts:  # Leeg commando controleren.
         raise ValueError("Er is geen commando ingevoerd.")  # Lege invoer afwijzen.
@@ -32,7 +32,7 @@ def parse_command(command: str) -> dict:
         match = ARGUMENT_PATTERN.fullmatch(part)  # Argumentpatroon controleren.
         if not match:  # Ongeldig deel detecteren.
             raise ValueError(
-                f"Ongeldig argument: {part}. Gebruik de vorm naam[waarde]."
+                f"Ongeldig argument: {part}. Gebruik de vorm naam[waarde]."  # Verwachte argumentvorm tonen.
             )  # Invoerfout melden.
 
         name = match.group("name")  # Argumentnaam lezen.
@@ -44,7 +44,7 @@ def parse_command(command: str) -> dict:
     return {"lib": lib, "com": com, "args": arguments}  # Geparsed commando teruggeven.
 
 
-def handle_import_command(command: str) -> None:
+def handle_import_command(command: str) -> None:  # Importcommando verwerken.
     match = IMPORT_PATTERN.fullmatch(command)  # Importcommando valideren.
     if not match:  # Ongeldig formaat detecteren.
         raise ValueError("Gebruik: import script[/pad/naar/script.py]")  # Verwachte syntax tonen.
@@ -53,7 +53,7 @@ def handle_import_command(command: str) -> None:
     print(f"Script geïmporteerd naar: {destination}")  # Importlocatie tonen.
 
 
-def execute_command(command: str) -> bool:
+def execute_command(command: str) -> bool:  # Een terminalcommando uitvoeren.
     normalized = command.casefold()  # Hoofdletterongevoelige vergelijking.
 
     if normalized == "exit":  # Stopcommando controleren.
@@ -68,6 +68,9 @@ def execute_command(command: str) -> bool:
         handle_import_command(command)  # Import uitvoeren.
         return True  # Hoofdlus voortzetten.
 
+    if normalized.startswith(("script.run", "scriptrunner.run")):  # Scriptuitvoer herkennen.
+        return script_runner.run(command, executor=execute_command)  # Scriptcommando uitvoeren.
+
     if normalized.startswith("filesystem."):  # Bestandsscommando herkennen.
         filesystem.run(command)  # Bestandsactie uitvoeren.
         return True  # Hoofdlus voortzetten.
@@ -79,7 +82,7 @@ def execute_command(command: str) -> bool:
     return True  # Hoofdlus voortzetten.
 
 
-def main() -> None:
+def main() -> None:  # Interactieve terminal starten.
     print("Terminal >>>")  # Terminal starten.
     print("Typ 'exit' om te stoppen.")  # Stopinstructie tonen.
     print("Typ 'help' voor het helpmenu\n")  # Helpinstructie tonen.
