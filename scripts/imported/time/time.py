@@ -1,6 +1,5 @@
 from datetime import datetime  # Datum- en tijdwaarden ophalen.
 
-#this is something
 def time(dk):  # Huidige tijd als tekst teruggeven.
   nu = datetime.now()  # Huidige datum en tijd ophalen.
   return nu.strftime("%H:%M:%S")  # Uur, minuut en seconde formatteren.
