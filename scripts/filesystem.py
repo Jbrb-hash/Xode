@@ -1,135 +1,132 @@
-from pathlib import Path  # Padbewerkingen ondersteunen.
-import re  # Commando's en argumenten herkennen.
-import shutil  # Bestanden en mappen kopiëren/verplaatsen.
+from pathlib import Path
+import re
+import shutil
 
 
-COMMANDO_REGEX = re.compile(  # Filesystem-commando-patroon definiëren.
-    r"^filesystem(?:\.|\s+)([a-zA-Z_][a-zA-Z0-9_]*)",  # Filesystem-actie herkennen.
-    re.IGNORECASE,  # Hoofdletters negeren.
-)  # Patroon compileren.
-ARGUMENT_REGEX = re.compile(  # Argumentpatroon definiëren.
-    r"([a-zA-Z_][a-zA-Z0-9_]*)\[(.*?)\]",  # Naam[waarde] herkennen.
-    re.DOTALL,  # Meerdere tekens insluiten.
-)  # Patroon compileren.
+COMMAND_PATTERN = re.compile(
+    r"^filesystem(?:\.|\s+)([a-zA-Z_][a-zA-Z0-9_]*)",
+    re.IGNORECASE,
+)
+ARGUMENT_PATTERN = re.compile(r"([a-zA-Z_][a-zA-Z0-9_]*)\[(.*?)\]", re.DOTALL)
 
 
-def verwerk_argumenten(command: str) -> tuple[str, dict[str, str]]:  # Actie en argumenten parseren.
-    command = command.strip()  # Witruimte verwijderen.
-    match = COMMANDO_REGEX.match(command)  # Commando analyseren.
+def parse_command(command: str) -> tuple[str, dict[str, str]]:
+    command = command.strip()
+    match = COMMAND_PATTERN.match(command)
 
-    if not match:  # Ongeldige vorm controleren.
-        raise ValueError("Gebruik: filesystem.command argument[waarde]")  # Verwachte syntax tonen.
+    if not match:
+        raise ValueError("Usage: filesystem.command argument[value]")
 
-    actie = match.group(1).lower()  # Actienaam normaliseren.
-    tekst = command[match.end():]  # Rest na commando bewaren.
-    argumenten = {}  # Argumenten initialiseren.
+    action = match.group(1).lower()
+    argument_text = command[match.end() :]
+    arguments: dict[str, str] = {}
 
-    for naam, waarde in ARGUMENT_REGEX.findall(tekst):  # Alle argumenten vinden.
-        if naam in argumenten:  # Dubbel argument controleren.
-            raise ValueError(f"Argument '{naam}' komt meerdere keren voor.")  # Duplicaat melden.
-        argumenten[naam] = waarde  # Argument bewaren.
+    for name, value in ARGUMENT_PATTERN.findall(argument_text):
+        if name in arguments:
+            raise ValueError(f"Argument '{name}' was provided more than once.")
+        arguments[name] = value
 
-    return actie, argumenten  # Geparseerde actie teruggeven.
-
-
-def verplicht(argumenten: dict[str, str], naam: str) -> str:  # Verplicht argument ophalen.
-    if naam not in argumenten:  # Vereist argument controleren.
-        raise ValueError(f"Argument ontbreekt: {naam}[waarde]")  # Ontbrekende invoer melden.
-    return argumenten[naam]  # Waarde teruggeven.
+    return action, arguments
 
 
-def maak_oudermap(pad: Path) -> None:  # Ouderpad aanmaken.
-    pad.parent.mkdir(parents=True, exist_ok=True)  # Ouderpad aanmaken.
+def require_argument(arguments: dict[str, str], name: str) -> str:
+    if name not in arguments:
+        raise ValueError(f"Missing required argument: {name}[value]")
+    return arguments[name]
 
 
-def controleer_pad(pad: Path) -> None:  # Padbestaan controleren.
-    if not pad.exists():  # Bestaan van pad controleren.
-        raise FileNotFoundError(f"Pad bestaat niet: {pad}")  # Ontbrekend pad melden.
+def create_parent_directory(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
 
 
-def controleer_bron(bron: Path) -> None:  # Bronbestaan controleren.
-    if not bron.exists():  # Brondbestand controleren.
-        raise FileNotFoundError(f"Bron bestaat niet: {bron}")  # Ontbrekende bron melden.
+def ensure_path_exists(path: Path) -> None:
+    if not path.exists():
+        raise FileNotFoundError(f"Path does not exist: {path}")
 
 
-def run(command: str) -> None:  # Filesystem-commando uitvoeren.
-    actie, argumenten = verwerk_argumenten(command)  # Commando parseren.
+def ensure_source_exists(source: Path) -> None:
+    if not source.exists():
+        raise FileNotFoundError(f"Source does not exist: {source}")
 
-    if actie in {"mkdir", "makedir", "folder"}:  # Mapaanmaak herkennen.
-        pad = Path(verplicht(argumenten, "pad"))  # Padargument lezen.
-        pad.mkdir(parents=True, exist_ok=True)  # Map recursief aanmaken.
-        print(f"Map aangemaakt: {pad}")  # Aanmaak melden.
 
-    elif actie in {"touch", "create"}:  # Bestandaanmaak herkennen.
-        pad = Path(verplicht(argumenten, "pad"))  # Padargument lezen.
-        maak_oudermap(pad)  # Ouderpad aanmaken.
-        pad.touch(exist_ok=True)  # Leeg bestand aanmaken.
-        print(f"Bestand aangemaakt: {pad}")  # Aanmaak melden.
+def run(command: str) -> None:
+    action, arguments = parse_command(command)
 
-    elif actie in {"write", "write_file"}:  # Bestandsschrijven herkennen.
-        pad = Path(verplicht(argumenten, "pad"))  # Padargument lezen.
-        inhoud = verplicht(argumenten, "inhoud")  # Tekstargument lezen.
-        maak_oudermap(pad)  # Ouderpad aanmaken.
-        pad.write_text(inhoud, encoding="utf-8")  # Tekst naar bestand schrijven.
-        print(f"Bestand geschreven: {pad}")  # Schrijven melden.
+    if action in {"mkdir", "makedir", "folder"}:
+        path = Path(require_argument(arguments, "path"))
+        path.mkdir(parents=True, exist_ok=True)
+        print(f"Directory created: {path}")
 
-    elif actie in {"read", "read_file", "cat"}:  # Lezen herkennen.
-        pad = Path(verplicht(argumenten, "pad"))  # Padargument lezen.
-        controleer_pad(pad)  # Padbestaan controleren.
+    elif action in {"touch", "create"}:
+        path = Path(require_argument(arguments, "path"))
+        create_parent_directory(path)
+        path.touch(exist_ok=True)
+        print(f"File created: {path}")
 
-        if not pad.is_file():  # Bestandstype controleren.
-            raise IsADirectoryError(f"Dit is geen bestand: {pad}")  # Mapfout melden.
+    elif action in {"write", "write_file"}:
+        path = Path(require_argument(arguments, "path"))
+        content = require_argument(arguments, "content")
+        create_parent_directory(path)
+        path.write_text(content, encoding="utf-8")
+        print(f"File written: {path}")
 
-        print(pad.read_text(encoding="utf-8"))  # Bestandinhoud tonen.
+    elif action in {"read", "read_file", "cat"}:
+        path = Path(require_argument(arguments, "path"))
+        ensure_path_exists(path)
 
-    elif actie in {"ls", "list"}:  # Bestandslijst herkennen.
-        pad = Path(argumenten.get("pad", "."))  # Optioneel pad lezen.
-        controleer_pad(pad)  # Padbestaan controleren.
+        if not path.is_file():
+            raise IsADirectoryError(f"Not a file: {path}")
 
-        if pad.is_file():  # Bestandspad behandelen.
-            print(pad)  # Pad tonen.
-            return  # Functie afsluiten.
+        print(path.read_text(encoding="utf-8"))
 
-        for item in sorted(pad.iterdir()):  # Inhoud alfabetisch verwerken.
-            soort = "MAP" if item.is_dir() else "BESTAND"  # Itemtype bepalen.
-            print(f"[{soort}] {item}")  # Item tonen.
+    elif action in {"ls", "list"}:
+        path = Path(arguments.get("path", "."))
+        ensure_path_exists(path)
 
-    elif actie in {"copy", "cp"}:  # Kopiëren herkennen.
-        bron = Path(verplicht(argumenten, "bron"))  # Bronpad lezen.
-        doel = Path(verplicht(argumenten, "doel"))  # Doelpad lezen.
-        controleer_bron(bron)  # Brondpad controleren.
-        maak_oudermap(doel)  # Doelmap aanmaken.
+        if path.is_file():
+            print(path)
+            return
 
-        if bron.is_dir():  # Brongtype controleren.
-            shutil.copytree(bron, doel, dirs_exist_ok=True)  # Map kopiëren.
-        else:  # Anders bestand kopiëren.
-            shutil.copy2(bron, doel)  # Bestand kopiëren.
+        for item in sorted(path.iterdir()):
+            item_type = "DIRECTORY" if item.is_dir() else "FILE"
+            print(f"[{item_type}] {item}")
 
-        print(f"Gekopieerd: {bron} -> {doel}")  # Kopie melden.
+    elif action in {"copy", "cp"}:
+        source = Path(require_argument(arguments, "source"))
+        destination = Path(require_argument(arguments, "destination"))
+        ensure_source_exists(source)
+        create_parent_directory(destination)
 
-    elif actie in {"move", "mv", "rename"}:  # Verplaatsen herkennen.
-        bron = Path(verplicht(argumenten, "bron"))  # Bronpad lezen.
-        doel = Path(verplicht(argumenten, "doel"))  # Doelpad lezen.
-        controleer_bron(bron)  # Brondpad controleren.
-        maak_oudermap(doel)  # Doelmap aanmaken.
-        shutil.move(str(bron), str(doel))  # Item verplaatsen.
-        print(f"Verplaatst: {bron} -> {doel}")  # Verplaatsing melden.
+        if source.is_dir():
+            shutil.copytree(source, destination, dirs_exist_ok=True)
+        else:
+            shutil.copy2(source, destination)
 
-    elif actie in {"delete", "remove", "rm"}:  # Verwijderen herkennen.
-        pad = Path(verplicht(argumenten, "pad"))  # Padargument lezen.
-        controleer_pad(pad)  # Padbestaan controleren.
+        print(f"Copied: {source} -> {destination}")
 
-        if pad.is_dir():  # Map verwijderen.
-            shutil.rmtree(pad)  # Map recursief verwijderen.
-        else:  # Anders bestand verwijderen.
-            pad.unlink()  # Bestand verwijderen.
+    elif action in {"move", "mv", "rename"}:
+        source = Path(require_argument(arguments, "source"))
+        destination = Path(require_argument(arguments, "destination"))
+        ensure_source_exists(source)
+        create_parent_directory(destination)
+        shutil.move(str(source), str(destination))
+        print(f"Moved: {source} -> {destination}")
 
-        print(f"Verwijderd: {pad}")  # Verwijdering melden.
+    elif action in {"delete", "remove", "rm"}:
+        path = Path(require_argument(arguments, "path"))
+        ensure_path_exists(path)
 
-    elif actie in {"exists", "check"}:  # Controleactie herkennen.
-        pad = Path(verplicht(argumenten, "pad"))  # Padargument lezen.
-        melding = "Bestaat" if pad.exists() else "Bestaat niet"  # Status bepalen.
-        print(f"{melding}: {pad}")  # Bestandsstatus tonen.
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
 
-    else:  # Onbekende actie.
-        raise ValueError(f"Onbekend filesystem-commando: {actie}")  # Onbekend commando melden.
+        print(f"Deleted: {path}")
+
+    elif action in {"exists", "check"}:
+        path = Path(require_argument(arguments, "path"))
+        status = "Exists" if path.exists() else "Does not exist"
+        print(f"{status}: {path}")
+
+    else:
+        raise ValueError(f"Unknown filesystem command: {action}")
