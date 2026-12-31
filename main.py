@@ -1,109 +1,103 @@
-import re  # Reguliere expressies gebruiken.
-import shlex  # Commando's veilig opdelen.
+import re
+import shlex
 
-import scripts.filesystem as filesystem  # Bestandscommando's laden.
-import scripts.help_manager as help_manager  # Helpteksten laden.
-import scripts.import_manager as import_manager  # Scriptimportbeheer laden.
-import scripts.route_to_lib as route_to_lib  # Librarycommando's doorsturen.
-import scripts.script_runner as script_runner  # Scriptbestanden uitvoeren.
-
-ARGUMENT_PATTERN = re.compile(  # Argumentpatroon definiëren.
-    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)\[(?P<value>[^]]+)\]"  # Argumentpatroon: naam[waarde].
-)  # Patroon compileren.
-IMPORT_PATTERN = re.compile(  # Importcommando-patroon definiëren.
-    r"import\s+script\[(?P<path>[^]]+)\]",  # Importcommando herkennen.
-    re.IGNORECASE,  # Hoofdletterongevoelig zoeken.
-)  # Patroon compileren.
+import scripts.filesystem as filesystem
+import scripts.help_manager as help_manager
+import scripts.import_manager as import_manager
+import scripts.route_to_lib as route_to_lib
+import scripts.script_runner as script_runner
 
 
-def parse_command(command: str) -> dict:  # Terminalcommando structureren.
-    parts = shlex.split(command)  # Commando opdelen in onderdelen.
-    if not parts:  # Leeg commando controleren.
-        raise ValueError("Er is geen commando ingevoerd.")  # Lege invoer afwijzen.
+ARGUMENT_PATTERN = re.compile(
+    r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)\[(?P<value>[^]]+)\]"
+)
+IMPORT_PATTERN = re.compile(
+    r"import\s+script\[(?P<path>[^]]+)\]",
+    re.IGNORECASE,
+)
 
-    command_name = parts[0]  # Eerste onderdeel als commando.
-    lib, separator, com = command_name.partition(".")  # Library en actie scheiden.
 
-    if not separator or not lib or not com:  # Puntnotatie controleren.
-        raise ValueError("Gebruik de vorm: lib.com")  # Geldig formaat uitleggen.
+def parse_command(command: str) -> dict:
+    parts = shlex.split(command)
+    if not parts:
+        raise ValueError("No command was entered.")
 
-    arguments = {}  # Argumenten verzamelen.
-    for part in parts[1:]:  # Alle argumentdelen verwerken.
-        match = ARGUMENT_PATTERN.fullmatch(part)  # Argumentpatroon controleren.
-        if not match:  # Ongeldig deel detecteren.
+    library_name, separator, action_name = parts[0].partition(".")
+    if not separator or not library_name or not action_name:
+        raise ValueError("Use this format: library.action")
+
+    arguments = {}
+    for part in parts[1:]:
+        match = ARGUMENT_PATTERN.fullmatch(part)
+        if not match:
             raise ValueError(
-                f"Ongeldig argument: {part}. Gebruik de vorm naam[waarde]."  # Verwachte argumentvorm tonen.
-            )  # Invoerfout melden.
+                f"Invalid argument: {part}. Use this format: name[value]."
+            )
 
-        name = match.group("name")  # Argumentnaam lezen.
-        if name in arguments:  # Dubbele namen voorkomen.
-            raise ValueError(f"Argument '{name}' komt meerdere keren voor.")  # Duplicaat melden.
+        argument_name = match["name"]
+        if argument_name in arguments:
+            raise ValueError(f"Argument '{argument_name}' was provided more than once.")
 
-        arguments[name] = match.group("value")  # Waarde opslaan.
+        arguments[argument_name] = match["value"]
 
-    return {"lib": lib, "com": com, "args": arguments}  # Geparsed commando teruggeven.
-
-
-def handle_import_command(command: str) -> None:  # Importcommando verwerken.
-    match = IMPORT_PATTERN.fullmatch(command)  # Importcommando valideren.
-    if not match:  # Ongeldig formaat detecteren.
-        raise ValueError("Gebruik: import script[/pad/naar/script.py]")  # Verwachte syntax tonen.
-
-    destination = import_manager.import_script(match.group("path"))  # Script importeren.
-    print(f"Script geïmporteerd naar: {destination}")  # Importlocatie tonen.
+    return {
+        "lib": library_name,
+        "com": action_name,
+        "args": arguments,
+    }
 
 
-def execute_command(command: str) -> bool:  # Een terminalcommando uitvoeren.
-    normalized = command.casefold()  # Hoofdletterongevoelige vergelijking.
+def handle_import_command(command: str) -> None:
+    match = IMPORT_PATTERN.fullmatch(command)
+    if not match:
+        raise ValueError("Use this format: import script[/path/to/script.py]")
 
-    if normalized == "exit":  # Stopcommando controleren.
-        print("Programma gestopt.")  # Afsluiting melden.
-        return False  # Hoofdlus stoppen.
-
-    if normalized == "help":  # Helpcommando controleren.
-        help_manager.help()  # Helpmenu tonen.
-        return True  # Hoofdlus voortzetten.
-
-    if normalized.startswith("import "):  # Importcommando herkennen.
-        handle_import_command(command)  # Import uitvoeren.
-        return True  # Hoofdlus voortzetten.
-
-    if normalized.startswith(("script.run", "scriptrunner.run")):  # Scriptuitvoer herkennen.
-        return script_runner.run(command, executor=execute_command)  # Scriptcommando uitvoeren.
-
-    if normalized.startswith("filesystem."):  # Bestandsscommando herkennen.
-        filesystem.run(command)  # Bestandsactie uitvoeren.
-        return True  # Hoofdlus voortzetten.
-
-    data = parse_command(command)  # Commando structureren.
-    result = route_to_lib.verwerk(data)  # Libraryfunctie aanroepen.
-    print("Data:", data)  # Ontvangen gegevens tonen.
-    print("Resultaat:", result)  # Resultaat tonen.
-    return True  # Hoofdlus voortzetten.
+    destination = import_manager.import_script(match["path"])
+    print(f"Script imported to: {destination}")
 
 
-def main() -> None:  # Interactieve terminal starten.
-    print("Terminal >>>")  # Terminal starten.
-    print("Typ 'exit' om te stoppen.")  # Stopinstructie tonen.
-    print("Typ 'help' voor het helpmenu\n")  # Helpinstructie tonen.
+def execute_command(command: str) -> bool:
+    normalized_command = command.casefold()
 
-    while True:  # Terminallus uitvoeren.
-        try:  # Gebruikersfouten afhandelen.
-            command = input(">> ").strip()  # Invoer lezen en trimmen.
-            if not command:  # Lege invoer negeren.
-                continue  # Nieuwe invoer vragen.
+    if normalized_command == "exit":
+        print("Program stopped.")
+        return False
 
-            if not execute_command(command):  # Commando uitvoeren.
-                break  # Lus stoppen bij exit.
+    if normalized_command == "help":
+        help_manager.help()
+    elif normalized_command.startswith("import "):
+        handle_import_command(command)
+    elif normalized_command.startswith(("script.run", "scriptrunner.run")):
+        return script_runner.run(command, executor=execute_command)
+    elif normalized_command.startswith("filesystem."):
+        filesystem.run(command)
+    else:
+        command_data = parse_command(command)
+        result = route_to_lib.verwerk(command_data)
+        print("Data:", command_data)
+        print("Result:", result)
 
-        except (ValueError, TypeError) as error:  # Invoer- en typefouten afhandelen.
-            print(f"Fout: {error}")  # Foutmelding tonen.
-        except (EOFError, KeyboardInterrupt):  # Afgebroken invoer afhandelen.
-            print("\nProgramma gestopt.")  # Afsluiting melden.
-            break  # Lus beëindigen.
-        except Exception as error:  # Overige fouten afhandelen.
-            print(f"Fout: {type(error).__name__}: {error}")  # Fouttype en melding tonen.
+    return True
 
 
-if __name__ == "__main__":  # Alleen direct starten.
-    main()  # Hoofdprogramma uitvoeren.
+def main() -> None:
+    print("Terminal started.")
+    print("Type 'exit' to quit.")
+    print("Type 'help' to see the help menu.\n")
+
+    while True:
+        try:
+            command = input(">> ").strip()
+            if command and not execute_command(command):
+                break
+        except (ValueError, TypeError) as error:
+            print(f"Error: {error}")
+        except (EOFError, KeyboardInterrupt):
+            print("\nProgram stopped.")
+            break
+        except Exception as error:
+            print(f"Error: {type(error).__name__}: {error}")
+
+
+if __name__ == "__main__":
+    main()
