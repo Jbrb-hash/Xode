@@ -24,7 +24,6 @@ def parse_command(command: object) -> Path:
     if not match:
         raise ValueError(USAGE)
 
-    # Witruimte rond het pad verwijderen, bijv. pad[ /tmp/script.txt ]
     raw_path = match.group("path").strip()
     if not raw_path:
         raise ValueError(f"Leeg pad in commando. {USAGE}")
