@@ -1,30 +1,68 @@
-import json  # JSON-codec laden.
-from typing import Any  # Dynamische typen ondersteunen.
+from __future__ import annotations
 
-from scripts import import_manager  # Scriptuitvoer laden.
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from scripts import import_manager
+
+__all__ = ["verwerk"]
 
 
-def verwerk(data: dict[str, Any] | str) -> Any:  # Invoer valideren en doorsturen.
-    if isinstance(data, str):  # Tekstinvoer herkennen.
-        try:  # JSON proberen te lezen.
-            data = json.loads(data)  # Tekst naar gegevens converteren.
-        except json.JSONDecodeError as fout:  # Ongeldige JSON afhandelen.
-            raise ValueError("Ongeldige JSON-string") from fout  # Geldige invoer eisen.
+@dataclass(frozen=True, slots=True)
+class _Verzoek:
+    lib: str
+    com: str
+    args: dict[str, Any]
 
-    if not isinstance(data, dict):  # Dictionarytype controleren.
-        raise TypeError("data moet een dictionary of JSON-string zijn")  # Typefout melden.
 
-    lib = data.get("lib")  # Bibliotheeknaam lezen.
-    com = data.get("com")  # Commando lezen.
-    args = data.get("args", {})  # Argumenten lezen.
+def verwerk(data: dict[str, Any] | str | bytes) -> Any:
+    verzoek = _parse_en_valideer(data)
+    return import_manager.run(lib=verzoek.lib, com=verzoek.com, args=verzoek.args)
 
-    if not isinstance(lib, str):  # Bibliotheektype controleren.
-        raise TypeError("'lib' moet tekst zijn")  # Typefout melden.
 
-    if not isinstance(com, str):  # Commandotype controleren.
-        raise TypeError("'com' moet tekst zijn")  # Typefout melden.
+def _parse_en_valideer(data: object) -> _Verzoek:
+    payload = _naar_dict(data)
 
-    if not isinstance(args, dict):  # Argumenttype controleren.
-        raise TypeError("'args' moet een dictionary zijn")  # Typefout melden.
+    args = payload.get("args", {})
+    if args is None:  # "args": null betekent gewoon: geen argumenten.
+        args = {}
+    if not isinstance(args, dict):
+        raise TypeError(
+            f"'args' moet een dictionary zijn, kreeg {type(args).__name__}"
+        )
 
-    return import_manager.run(lib=lib, com=com, args=args)  # Geïmporteerde functie uitvoeren.
+    return _Verzoek(
+        lib=_vereiste_tekst(payload, "lib"),
+        com=_vereiste_tekst(payload, "com"),
+        args=dict(args),  # Kopie, zodat de aanroeper niet wordt gemuteerd.
+    )
+
+
+def _naar_dict(data: object) -> Mapping[str, Any]:
+    if isinstance(data, (str, bytes, bytearray)):
+        try:
+            data = json.loads(data)
+        except json.JSONDecodeError as fout:
+            raise ValueError("Ongeldige JSON-string") from fout
+
+    if not isinstance(data, Mapping):
+        raise TypeError(
+            "data moet een dictionary of JSON-string zijn, "
+            f"kreeg {type(data).__name__}"
+        )
+    return data
+
+
+def _vereiste_tekst(payload: Mapping[str, Any], veld: str) -> str:
+    waarde = payload.get(veld)
+    if not isinstance(waarde, str):
+        raise TypeError(
+            f"'{veld}' moet tekst zijn, kreeg {type(waarde).__name__}"
+        )
+
+    waarde = waarde.strip()
+    if not waarde:
+        raise ValueError(f"'{veld}' mag niet leeg zijn")
+    return waarde
