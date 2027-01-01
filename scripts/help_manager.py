@@ -1,5 +1,5 @@
-def help():  # Helpmenu tonen.
-    print(  # Helptekst tonen.
+def help():
+    print(
         r"""
 ==================== Help ====================
                     beta
@@ -55,5 +55,5 @@ Filesystem-commando's:
         filesystem.check pad[pad]
 
 ================================================
-"""  # Helptekst afsluiten.
-    )  # Helptekst afdrukken.
+"""
+    )
