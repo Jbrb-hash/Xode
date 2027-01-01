@@ -1,109 +1,113 @@
-from importlib import invalidate_caches  # Importcache wissen.
-from importlib.util import cache_from_source, module_from_spec, spec_from_file_location  # Dynamische modules laden.
-from pathlib import Path  # Bestandspaden verwerken.
-from types import ModuleType  # Moduletype gebruiken.
-from typing import Any  # Dynamische typen ondersteunen.
-import re  # Namen valideren.
-import shutil  # Scripts kopiëren.
-import sys  # Geladen modules beheren.
+from __future__ import annotations
+
+import re
+import shutil
+import sys
+from importlib import invalidate_caches
+from importlib.util import cache_from_source, module_from_spec, spec_from_file_location
+from pathlib import Path
+from types import ModuleType
+from typing import Any, Mapping
+
+__all__ = ["validate_name", "import_script", "load_script", "run"]
+
+BASE_DIR = Path(__file__).resolve().parent
+IMPORTED_DIR = BASE_DIR / "imported"
+
+_NAME_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
-BASE_DIR = Path(__file__).resolve().parent  # Installatiemap bepalen.
-IMPORTED_DIR = BASE_DIR / "imported"  # Importmap bepalen.
-_NAME_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")  # Geldige namen definiëren.
+def _internal_module_name(lib: str) -> str:
+    return f"_imported_{lib}"
 
 
-def validate_name(name: str, kind: str) -> None:  # Modulenaam valideren.
-    if not isinstance(name, str):  # Type controleren.
-        raise TypeError(f"{kind} moet tekst zijn")  # Typefout melden.
+def validate_name(name: str, kind: str) -> None:
+    if not isinstance(name, str):
+        raise TypeError(f"{kind} moet tekst zijn")
 
-    if not _NAME_PATTERN.fullmatch(name):  # Naampatroon controleren.
+    if not _NAME_PATTERN.fullmatch(name):
         raise ValueError(
-            f"Ongeldige {kind}: {name}. "  # Ongeldige naam opnemen.
-            "Gebruik alleen letters, cijfers en underscores."  # Geldige tekens toelichten.
-        )  # Ongeldige naam melden.
+            f"Ongeldige {kind}: {name!r}. "
+            "Gebruik alleen letters, cijfers en underscores, "
+            "en begin niet met een cijfer."
+        )
 
 
-def import_script(source_path: str) -> str:  # Script naar de importmap kopiëren.
-    source = Path(source_path).expanduser().resolve()  # Bronpad normaliseren.
+def import_script(source_path: str | Path) -> str:
+    source = Path(source_path).expanduser().resolve()
 
-    if not source.exists():  # Bronbestaan controleren.
-        raise FileNotFoundError(f"Het script bestaat niet: {source}")  # Ontbrekende bron melden.
+    if not source.exists():
+        raise FileNotFoundError(f"Het script bestaat niet: {source}")
+    if not source.is_file():
+        raise ValueError(f"Het pad is geen bestand: {source}")
+    if source.suffix.lower() != ".py":
+        raise ValueError("Alleen Python-bestanden met .py zijn toegestaan.")
 
-    if not source.is_file():  # Bronbestandstype controleren.
-        raise ValueError(f"Het pad is geen bestand: {source}")  # Geen bestand melden.
+    script_name = source.stem
+    validate_name(script_name, "scriptnaam")
 
-    if source.suffix.lower() != ".py":  # Bestandsextensie controleren.
-        raise ValueError("Alleen Python-bestanden met .py zijn toegestaan.")  # Alleen Python accepteren.
+    destination_dir = IMPORTED_DIR / script_name
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    destination = destination_dir / f"{script_name}.py"
 
-    script_name = source.stem  # Scriptnaam bepalen.
-    validate_name(script_name, "scriptnaam")  # Scriptnaam valideren.
+    # Niet kopiëren als de bron al op de doelbestemming ligt.
+    if source != destination.resolve():
+        shutil.copy2(source, destination)
 
-    destination_dir = IMPORTED_DIR / script_name  # Doelmap bepalen.
-    destination_dir.mkdir(parents=True, exist_ok=True)  # Doelmap aanmaken.
+    # Oude bytecode weggooien, anders kan Python een verouderde versie laden.
+    Path(cache_from_source(str(destination))).unlink(missing_ok=True)
 
-    destination = destination_dir / f"{script_name}.py"  # Volledig doelpad bepalen.
+    # Een eerder geladen versie uit het geheugen verwijderen.
+    sys.modules.pop(_internal_module_name(script_name), None)
+    invalidate_caches()
 
-    if source != destination.resolve():  # Dubbele bron vermijden.
-        shutil.copy2(source, destination)  # Script kopiëren.
-
-    bytecode = cache_from_source(str(destination))  # Bytecodepad bepalen.
-    try:  # Oude bytecode verwijderen.
-        Path(bytecode).unlink()  # Bytecodebestand wissen.
-    except FileNotFoundError:  # Geen bytecode aanwezig.
-        pass  # Geen actie nodig.
-
-    sys.modules.pop(f"_imported_{script_name}", None)  # Oude module verwijderen.
-    invalidate_caches()  # Importcaches vernieuwen.
-
-    return str(destination)  # Doelpad teruggeven.
+    return str(destination)
 
 
-def load_script(lib: str) -> ModuleType:  # Geïmporteerde module laden.
-    validate_name(lib, "lib")  # Bibliotheeknaam valideren.
+def load_script(lib: str) -> ModuleType:
+    validate_name(lib, "lib")
 
-    script_file = IMPORTED_DIR / lib / f"{lib}.py"  # Scriptpad bepalen.
-
-    if not script_file.is_file():  # Geïmporteerd script controleren.
+    script_file = IMPORTED_DIR / lib / f"{lib}.py"
+    if not script_file.is_file():
         raise ModuleNotFoundError(
-            f"Geen script gevonden voor lib '{lib}'. "  # Ontbrekende bibliotheek melden.
-            f"Verwacht: {script_file}"  # Verwacht pad tonen.
-        )  # Ontbrekend script melden.
+            f"Geen script gevonden voor lib '{lib}'. Verwacht: {script_file}"
+        )
 
-    module_name = f"_imported_{lib}"  # Interne modulenaam bepalen.
+    module_name = _internal_module_name(lib)
 
-    if module_name in sys.modules:  # Bestaande module controleren.
-        return sys.modules[module_name]  # Reeds geladen module teruggeven.
+    cached_module = sys.modules.get(module_name)
+    if cached_module is not None:
+        return cached_module
 
-    spec = spec_from_file_location(module_name, script_file)  # Module-specificatie maken.
+    spec = spec_from_file_location(module_name, script_file)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Script kon niet geladen worden: {script_file}")
 
-    if spec is None or spec.loader is None:  # Geldige loader controleren.
-        raise ImportError(
-            f"Script kon niet geladen worden: {script_file}"  # Scriptpad in fout opnemen.
-        )  # Loaderfout melden.
+    module = module_from_spec(spec)
 
-    module = module_from_spec(spec)  # Moduleobject maken.
-    sys.modules[module_name] = module  # Module tijdelijk registreren.
+    # Tijdelijk registreren vóór uitvoering: het script kan tijdens het laden
+    # naar zichzelf verwijzen via sys.modules.
+    sys.modules[module_name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        # Een mislukt geladen module nooit in sys.modules achterlaten.
+        sys.modules.pop(module_name, None)
+        raise
 
-    try:  # Module-uitvoering afhandelen.
-        spec.loader.exec_module(module)  # Modulecode uitvoeren.
-    except Exception:  # Ladenfout afhandelen.
-        sys.modules.pop(module_name, None)  # Mislukte module verwijderen.
-        raise  # Oorspronkelijke fout doorgeven.
+    return module
 
-    return module  # Geladen module teruggeven.
 
-def run(lib: str, com: str, args: dict) -> Any:  # Libraryfunctie aanroepen.
-    validate_name(lib, "lib")  # Librarynaam valideren.
-    validate_name(com, "command")  # Commandonaam valideren.
+def run(lib: str, com: str, args: Mapping[str, Any]) -> Any:
+    validate_name(lib, "lib")
+    validate_name(com, "command")
 
-    module = load_script(lib)  # Scriptmodule laden.
-    function = getattr(module, com, None)  # Gevraagde functie opzoeken.
+    module = load_script(lib)
+    function = getattr(module, com, None)
 
-    if not callable(function):  # Aanroepbare functie controleren.
+    if not callable(function):
         raise AttributeError(
-            f"{lib}.py bevat geen aanroepbare functie "  # Bibliotheek en probleem toelichten.
-            f"'{com}(args)'"  # Verwachte functienaam tonen.
-        )  # Ontbrekende functie melden.
+            f"Module '{lib}' bevat geen aanroepbare functie '{com}(args)'."
+        )
 
-    return function(args)  # Functie uitvoeren en resultaat teruggeven.
+    return function(args)
