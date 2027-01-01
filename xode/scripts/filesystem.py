@@ -281,28 +281,9 @@ def run(command: str) -> None:
         return
 
     if action == "help":
-        print(
-            "Commands (everything stays inside the root folder):\n"
-            "  filesystem.root[path[...]]     set the root folder\n"
-            "  filesystem.pwd                 show root + current folder\n"
-            "  filesystem.cd[path[...]]       go into a folder (.. = up, / = root)\n"
-            "  filesystem.ls                  list current folder\n"
-            "  filesystem.ls[path[...]]       list that folder\n"
-            "  filesystem.mkdir[path[...]]    create a folder\n"
-            "  filesystem.touch[path[...]]    create an empty file\n"
-            "  filesystem.write[path[...] content[...]]  write a file\n"
-            "  filesystem.read[path[...]]     read a file\n"
-            "  filesystem.info[path[...]]     size / dates / type of a file or folder\n"
-            "  filesystem.copy[source[...] destination[...]]\n"
-            "  filesystem.move[source[...] destination[...]]\n"
-            "  filesystem.rename[path[...] name[...]]  rename in the same folder\n"
-            "  filesystem.exists[path[...]]\n"
-            "  filesystem.delete[path[...]]   (asks for confirmation, goes to trash)\n"
-            "  filesystem.trash               list the trash\n"
-            "  filesystem.restore[path[...]]  restore from the trash\n"
-            "  filesystem.empty_trash         empty the trash (asks for confirmation)\n"
-            "  filesystem.home                go back to the root"
-        )
+        from scripts.help_manager import help
+
+        help()
         return
 
     # --- trash commands ------------------------------------------------------
