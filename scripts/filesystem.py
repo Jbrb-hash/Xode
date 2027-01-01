@@ -530,7 +530,3 @@ def interactive() -> None:
             run(command)
         except Exception as error:  # keep the loop alive on mistakes
             print(f"Error: {error}")
-
-
-if __name__ == "__main__":
-    interactive()
