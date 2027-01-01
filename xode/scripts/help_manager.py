@@ -13,25 +13,9 @@ def help() -> None:
             import script[path/to/file.py]        Import a Python script
             script.run path[path/to/script.txt]   Run a text script
             scriptrunner.run path[path/to/script.txt]
-            filesystem.help                       Show all filesystem commands
 
         Scripts and functions:
             library.command name[value]
-            Pass at least one argument to a function. Arguments are passed together
-            to the function as a dictionary.
-            Quote an entire argument if its value contains spaces.
-
-        Available built-in functions:
-            time.time name[value]                  Current time (HH:MM:SS)
-            time.date name[value]                  Current date (DD-MM-YYYY)
-            time.both name[value]                  Current date and time
-            system_info.get_os_name name[value]    Operating system name
-            system_info.get_os_release name[value] Operating system release
-            system_info.get_os_version name[value] Operating system version
-            system_info.get_architecture name[value] System architecture
-            system_info.get_hostname name[value]   Hostname
-            system_info.get_processor name[value]  Processor
-            system_info.get_cpu_cores name[value]  Number of CPU cores
 
         Filesystem commands (all paths stay inside the configured root):
             filesystem.root path[path]                Set the root folder

@@ -280,12 +280,6 @@ def run(command: str) -> None:
         print(f"Current folder: /")
         return
 
-    if action == "help":
-        from scripts.help_manager import help
-
-        help()
-        return
-
     # --- trash commands ------------------------------------------------------
     if action == "trash":
         manifest = load_manifest()
@@ -482,7 +476,7 @@ def run(command: str) -> None:
 def interactive() -> None:
     print("Welcome to your filesystem.")
     print("Everything stays inside the root folder you choose.")
-    print("Type filesystem.help for all commands, or 'exit' to stop.\n")
+    print("Type 'help' for commands, or 'exit' to stop.\n")
 
     if ROOT is None:
         answer = input(
